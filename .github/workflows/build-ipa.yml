@@ -1,0 +1,67 @@
+name: Build RHRE Web Unsigned IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Initialize Capacitor wrapper & Convert 512x512 Icon
+        run: |
+          mkdir -p www assets
+          echo '<!DOCTYPE html><html><body>Loading RHRE Web...</body></html>' > www/index.html
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/ios @capacitor/assets
+          npx cap init "RHRE Web" "com.custom.rhreweb" --web-dir="www"
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.custom.rhreweb",
+            "appName": "RHRE Web",
+            "webDir": "www",
+            "server": {
+              "url": "https://github.io",
+              "cleartext": true
+            }
+          }
+          EOF
+          npx cap add ios
+          if [ -f "icon.jpeg" ]; then
+            sips -s format png -z 1024 1024 icon.jpeg --out assets/icon.png
+            npx capacitor-assets generate --ios
+          elif [ -f "icon.jpg" ]; then
+            sips -s format png -z 1024 1024 icon.jpg --out assets/icon.png
+            npx capacitor-assets generate --ios
+          elif [ -f "icon.png" ]; then
+            sips -z 1024 1024 icon.png --out assets/icon.png
+            npx capacitor-assets generate --ios
+          fi
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' ios/App/App.xcodeproj/project.pbxproj
+
+      - name: Build unsigned .app with Xcode
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build_output \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package Payload into .ipa
+        run: |
+          mkdir -p Payload
+          cp -r build_output/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r RHRE-Web-Unsigned.ipa Payload
+
+      - name: Upload Unsigned IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RHRE-Web-Unsigned-IPA
+          path: RHRE-Web-Unsigned.ipa
