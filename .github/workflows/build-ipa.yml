@@ -16,7 +16,7 @@ jobs:
           mkdir -p www assets
           echo '<!DOCTYPE html><html><body>Loading RHRE Web...</body></html>' > www/index.html
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/ios @capacitor/assets
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6 @capacitor/assets
           npx cap init "RHRE Web" "com.custom.rhreweb" --web-dir="www"
           cat << 'EOF' > capacitor.config.json
           {
@@ -49,6 +49,7 @@ jobs:
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath build_output \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
